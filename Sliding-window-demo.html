@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chaos Seed Biometric Protection Demo</title>
+
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --accent: #dc2626;
+            --orange: #f97316;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #e2e8f0;
+            --window-glow: rgba(249, 115, 22, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: var(--card-bg);
+            max-width: 800px;
+            width: 100%;
+            padding: 2.5rem;
+            border-radius: 16px;
+            box-shadow:
+                0 10px 25px -5px rgba(0, 0, 0, 0.05),
+                0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            border: 1px solid var(--border);
+        }
+
+        h2 {
+            margin-bottom: 1.5rem;
+            color: #0f172a;
+            font-size: 1.5rem;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+
+        .vector-section {
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            margin-bottom: 0.75rem;
+            display: block;
+        }
+
+        /*
+         * The grid always contains six elements.
+         * min-width: 0 prevents overflow on smaller screens.
+         */
+        .vector-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 8px;
+            position: relative;
+        }
+
+        .cell {
+            background: #f1f5f9;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            transition:
+                background-color 0.3s ease,
+                border-color 0.3s ease,
+                color 0.3s ease,
+                transform 0.3s ease;
+            position: relative;
+            min-width: 0;
+        }
+
+        .flow-arrow {
+            text-align: center;
+            font-size: 1.5rem;
+            color: #94a3b8;
+            margin: 0.5rem 0;
+            line-height: 1.2;
+        }
+
+        /*
+         * Container used as the coordinate system
+         * for the orange sliding window.
+         */
+        .window-container {
+            position: relative;
+            width: 100%;
+        }
+
+        .sliding-window-overlay {
+            position: absolute;
+            top: -4px;
+            left: 0;
+            height: 62px;
+            border: 3px solid var(--orange);
+            border-radius: 10px;
+            background-color: var(--window-glow);
+            transition:
+                transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+                width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 0 12px rgba(249, 115, 22, 0.3);
+        }
+
+        .cell.is-min {
+            background-color: #fef2f2;
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: scale(1.05);
+            z-index: 2;
+        }
+
+        .info-panel {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-top: 2rem;
+
+            /*
+             * Use a stable minimum height so the output and
+             * controls don't jump vertically during animation.
+             */
+            min-height: 125px;
+        }
+
+        .info-title {
+            font-size: 0.85rem;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .info-text {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: #334155;
+        }
+
+        .highlight-box {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #e0f2fe;
+            color: #0369a1;
+            border-radius: 4px;
+            font-weight: 600;
+            margin: 2px 0;
+        }
+
+        .template-output {
+            margin-top: 2rem;
+            background: #f0fdf4;
+            border: 2px dashed var(--success);
+            border-radius: 12px;
+            padding: 1.25rem;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .template-title {
+            font-weight: 700;
+            color: #166534;
+            font-size: 1.1rem;
+            white-space: nowrap;
+        }
+
+        .template-cells {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .t-cell {
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            background: var(--success);
+            color: white;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1.1rem;
+            animation: popIn 0.3s ease forwards;
+        }
+
+        .controls {
+            margin-top: 2.5rem;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition:
+                background-color 0.2s ease,
+                transform 0.15s ease,
+                opacity 0.2s ease;
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        button:hover:not(:disabled) {
+            background: #cbd5e1;
+            transform: translateY(-1px);
+        }
+
+        button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        button.primary-btn {
+            background: var(--primary);
+            color: white;
+        }
+
+        button.primary-btn:hover:not(:disabled) {
+            background: #1d4ed8;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /*
+         * Mobile layout
+         */
+        @media (max-width: 600px) {
+            body {
+                padding: 1rem;
+                align-items: flex-start;
+            }
+
+            .container {
+                padding: 1.25rem;
+                margin-top: 1rem;
+            }
+
+            h2 {
+                font-size: 1.25rem;
+            }
+
+            .cell {
+                height: 48px;
+                font-size: 0.9rem;
+            }
+
+            .sliding-window-overlay {
+                height: 56px;
+            }
+
+            .info-text {
+                font-size: 0.95rem;
+            }
+
+            .template-output {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .template-cells {
+                justify-content: flex-start;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .controls button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Biometric Template Protection Pipeline</h2>
+
+    <!-- =========================================================
+         STEP 1: ORIGINAL VECTOR
+         ========================================================= -->
+    <div class="vector-section">
+
+        <span class="label">
+            1. Original FaceCode Vector (F<sub>i</sub>)
+        </span>
+
+        <div class="vector-grid">
+            <div class="cell">2.4</div>
+            <div class="cell">0.9</div>
+            <div class="cell">1.3</div>
+            <div class="cell">0.4</div>
+            <div class="cell">1.1</div>
+            <div class="cell">0.8</div>
+        </div>
+
+    </div>
+
+    <!-- FLOW -->
+    <div class="flow-arrow">
+        ▼ Shuffled via Chaos Seed C<sub>s</sub>
+    </div>
+
+    <!-- =========================================================
+         STEP 2: SHUFFLED VECTOR
+         ========================================================= -->
+    <div class="vector-section">
+
+        <span class="label">
+            2. Reordered Random Sliding Vector (S<sub>ξ</sub>)
+        </span>
+
+        <div class="window-container">
+
+            <!-- Sliding window -->
+            <div
+                class="sliding-window-overlay"
+                id="windowFrame"
+                aria-hidden="true">
+            </div>
+
+            <div class="vector-grid" id="shuffledGrid">
+
+                <div class="cell">0.9</div>
+                <div class="cell">1.3</div>
+                <div class="cell">1.1</div>
+                <div class="cell">2.4</div>
+                <div class="cell">0.8</div>
+                <div class="cell">0.4</div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- =========================================================
+         INFORMATION PANEL
+         ========================================================= -->
+    <div class="info-panel">
+
+        <div
+            class="info-title"
+            id="panelTitle">
+            Pipeline Ready
+        </div>
+
+        <div
+            class="info-text"
+            id="panelDescription">
+            Press <b>Next Window Step</b> to view the sliding feature
+            vector transformation context.
+        </div>
+
+    </div>
+
+    <!-- =========================================================
+         PROTECTED TEMPLATE
+         ========================================================= -->
+    <div class="template-output">
+
+        <div class="template-title">
+            Protected Template (T<sub>i</sub>)
+        </div>
+
+        <div
+            class="template-cells"
+            id="templateContainer">
+        </div>
+
+    </div>
+
+    <!-- =========================================================
+         CONTROLS
+         ========================================================= -->
+    <div class="controls">
+
+        <button
+            id="prevBtn"
+            type="button"
+            onclick="changeStep(-1)"
+            disabled>
+            Previous
+        </button>
+
+        <button
+            id="nextBtn"
+            type="button"
+            class="primary-btn"
+            onclick="changeStep(1)">
+            Next Window Step
+        </button>
+
+        <button
+            id="resetBtn"
+            type="button"
+            onclick="resetPipeline">
+            Reset
+        </button>
+
+    </div>
+
+</div>
+
+
+<script>
+    "use strict";
+
+    /*
+     * ============================================================
+     * DATA
+     * ============================================================
+     */
+
+    const shuffledValues = [
+        0.9,
+        1.3,
+        1.1,
+        2.4,
+        0.8,
+        0.4
+    ];
+
+    const k = 3;
+
+    /*
+     * -1 = overview / initial state
+     *  0 = window 1
+     *  1 = window 2
+     *  2 = window 3
+     *  3 = window 4
+     */
+    let currentStep = -1;
+
+    const windowsData = [
+        {
+            label: "Window 1 (k = 3)",
+            elements: [0.9, 1.3, 1.1],
+            minVal: 0.9,
+            index: 1,
+            gridMinIdx: 0
+        },
+
+        {
+            label: "Window 2 (k = 3)",
+            elements: [1.3, 1.1, 2.4],
+            minVal: 1.1,
+            index: 2,
+            gridMinIdx: 2
+        },
+
+        {
+            label: "Window 3 (k = 3)",
+            elements: [1.1, 2.4, 0.8],
+            minVal: 0.8,
+            index: 3,
+            gridMinIdx: 4
+        },
+
+        {
+            label: "Window 4 (k = 3)",
+            elements: [2.4, 0.8, 0.4],
+            minVal: 0.4,
+            index: 3,
+            gridMinIdx: 5
+        }
+    ];
+
+
+    /*
+     * ============================================================
+     * DOM REFERENCES
+     * ============================================================
+     */
+
+    const frame = document.getElementById("windowFrame");
+
+    const shuffledGrid =
+        document.getElementById("shuffledGrid");
+
+    const cells =
+        shuffledGrid.querySelectorAll(".cell");
+
+    const templateContainer =
+        document.getElementById("templateContainer");
+
+    const titleEl =
+        document.getElementById("panelTitle");
+
+    const descEl =
+        document.getElementById("panelDescription");
+
+    const prevBtn =
+        document.getElementById("prevBtn");
+
+    const nextBtn =
+        document.getElementById("nextBtn");
+
+    const resetBtn =
+        document.getElementById("resetBtn");
+
+
+    /*
+     * ============================================================
+     * POSITION SLIDING WINDOW
+     * ============================================================
+     *
+     * Instead of assuming a fixed 8px gap and cell width,
+     * calculate the actual positions from the DOM.
+     *
+     * This prevents alignment problems caused by:
+     * - browser resizing
+     * - different screen sizes
+     * - different fonts
+     * - mobile layouts
+     */
+
+    function positionSlidingWindow() {
+
+        if (currentStep < 0 || currentStep >= windowsData.length) {
+            frame.style.display = "none";
+            return;
+        }
+
+        const firstCell = cells[currentStep];
+        const lastCell = cells[currentStep + k - 1];
+
+        if (!firstCell || !lastCell) {
+            frame.style.display = "none";
+            return;
+        }
+
+        const gridRect =
+            shuffledGrid.getBoundingClientRect();
+
+        const firstRect =
+            firstCell.getBoundingClientRect();
+
+        const lastRect =
+            lastCell.getBoundingClientRect();
+
+        const left =
+            firstRect.left - gridRect.left - 4;
+
+        const width =
+            lastRect.right - firstRect.left + 8;
+
+        frame.style.display = "block";
+        frame.style.width = `${width}px`;
+        frame.style.transform =
+            `translateX(${left}px)`;
+    }
+
+
+    /*
+     * ============================================================
+     * UPDATE USER INTERFACE
+     * ============================================================
+     */
+
+    function updateUI() {
+
+        /*
+         * Remove previous minimum highlighting.
+         */
+        cells.forEach(cell => {
+            cell.classList.remove("is-min");
+        });
+
+        /*
+         * Clear protected-template output.
+         */
+        templateContainer.innerHTML = "";
+
+        /*
+         * ========================================================
+         * INITIAL / OVERVIEW STATE
+         * ========================================================
+         */
+
+        if (currentStep === -1) {
+
+            frame.style.display = "none";
+
+            titleEl.textContent =
+                "Pipeline Ready";
+
+            descEl.innerHTML =
+                "Vector element array reordered cleanly via " +
+                "chaos mapping. Click <b>Next Window Step</b> " +
+                "to scan with window size <b>k = 3</b>.";
+
+            prevBtn.disabled = true;
+            nextBtn.disabled = false;
+
+            return;
+        }
+
+
+        /*
+         * ========================================================
+         * ACTIVE WINDOW
+         * ========================================================
+         */
+
+        const stepData =
+            windowsData[currentStep];
+
+        /*
+         * Highlight minimum element.
+         */
+        const minCell =
+            cells[stepData.gridMinIdx];
+
+        if (minCell) {
+            minCell.classList.add("is-min");
+        }
+
+
+        /*
+         * Update information panel.
+         */
+        titleEl.textContent =
+            `Active Extraction Process: ${stepData.label}`;
+
+        descEl.innerHTML =
+            `Extracting subarray: ` +
+            `<span class="highlight-box">` +
+            `[${stepData.elements.join(", ")}]` +
+            `</span>. ` +
+            `<br>` +
+            `The minimum element value is ` +
+            `<b>${stepData.minVal}</b> ` +
+            `found at local 1-based sliding index position ` +
+            `<b>${stepData.index}</b>.`;
+
+
+        /*
+         * ========================================================
+         * BUILD PROTECTED TEMPLATE
+         * ========================================================
+         *
+         * The output is cumulative:
+         *
+         * Window 1 -> [1]
+         * Window 2 -> [1, 2]
+         * Window 3 -> [1, 2, 3]
+         * Window 4 -> [1, 2, 3, 3]
+         */
+
+        for (let i = 0; i <= currentStep; i++) {
+
+            const valBox =
+                document.createElement("div");
+
+            valBox.className = "t-cell";
+
+            valBox.textContent =
+                windowsData[i].index;
+
+            valBox.title =
+                `Window ${i + 1}: minimum index ${windowsData[i].index}`;
+
+            templateContainer.appendChild(valBox);
+        }
+
+
+        /*
+         * ========================================================
+         * BUTTON STATES
+         * ========================================================
+         */
+
+        prevBtn.disabled = currentStep <= 0;
+
+        if (currentStep === windowsData.length - 1) {
+
+            nextBtn.disabled = true;
+
+            titleEl.textContent =
+                "Process Pipeline Execution Complete";
+
+            descEl.innerHTML =
+                "All active window processing configurations " +
+                "finished scanning. Final safe biometric token " +
+                "template sequence " +
+                "<b>T<sub>i</sub> = [1, 2, 3, 3]</b> " +
+                "generated successfully.";
+
+        } else {
+
+            nextBtn.disabled = false;
+        }
+
+
+        /*
+         * Position the orange sliding window after the DOM
+         * has been updated.
+         */
+        requestAnimationFrame(positionSlidingWindow);
+    }
+
+
+    /*
+     * ============================================================
+     * CHANGE STEP
+     * ============================================================
+     */
+
+    function changeStep(direction) {
+
+        const newStep =
+            currentStep + direction;
+
+        /*
+         * Prevent going before the initial state.
+         */
+        if (newStep < -1) {
+            currentStep = -1;
+        }
+
+        /*
+         * Prevent going beyond final window.
+         */
+        else if (newStep >= windowsData.length) {
+            currentStep = windowsData.length - 1;
+        }
+
+        else {
+            currentStep = newStep;
+        }
+
+        updateUI();
+    }
+
+
+    /*
+     * ============================================================
+     * RESET
+     * ============================================================
+     */
+
+    function resetPipeline() {
+
+        currentStep = -1;
+
+        updateUI();
+    }
+
+
+    /*
+     * ============================================================
+     * BUTTON EVENT LISTENERS
+     * ============================================================
+     */
+
+    resetBtn.addEventListener(
+        "click",
+        resetPipeline
+    );
+
+
+    /*
+     * ============================================================
+     * RESPONSIVE RESIZE
+     * ============================================================
+     */
+
+    window.addEventListener(
+        "resize",
+        () => {
+            requestAnimationFrame(
+                positionSlidingWindow
+            );
+        }
+    );
+
+
+    /*
+     * ============================================================
+     * INITIALIZE
+     * ============================================================
+     */
+
+    updateUI();
+
+</script>
+
+</body>
+</html>
